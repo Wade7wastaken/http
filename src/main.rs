@@ -1,39 +1,16 @@
 use error::{http_err, HttpError};
-use request::{parse_request, Request};
+use get::handle_get;
+use request::parse_request;
 use response::Response;
 use std::collections::HashMap;
 use std::error::Error;
-use std::fs;
 use std::io::Write;
-use std::net::{TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 
 mod error;
+mod get;
 mod request;
 mod response;
-
-fn handle_get(request: Request) -> Result<Response, HttpError> {
-    println!("GET {}", request.path);
-
-    let routes = HashMap::from([("/", "index.html"), ("/about", "about.html")]);
-
-    let internal_file_name = routes
-        .get(request.path.as_str())
-        .ok_or(http_err(404, format!("Route not found: {}", request.path)))?;
-
-    let contents = fs::read_to_string(internal_file_name).map_err(|err| {
-        http_err(
-            500,
-            format!("File {internal_file_name} not found on server: {err}"),
-        )
-    })?;
-
-    Ok(Response::new(
-        "HTTP/1.1".into(),
-        200,
-        HashMap::new(),
-        Some(contents),
-    ))
-}
 
 fn handle_incoming_connection(stream: &mut TcpStream) -> Result<(), HttpError> {
     let request = parse_request(stream)?;
@@ -58,7 +35,7 @@ fn handle_http_error(stream: &mut TcpStream, error: HttpError) -> Result<(), Box
         "HTTP/1.1".into(),
         error.code,
         HashMap::new(),
-        Some(error.reason),
+        Some(error.body),
     )
     .stringify()?;
 
@@ -78,12 +55,11 @@ fn incoming_connection_wrapper<T: Error + 'static>(
     Ok(())
 }
 
-const IP: &str = "127.0.0.1:8080";
-
 fn main() {
-    let listener = TcpListener::bind(IP).expect("Couldn't create listener");
+    let ip = SocketAddr::from(([127, 0, 0, 1], 8080));
+    let listener = TcpListener::bind(ip).expect("Couldn't create listener");
 
-    println!("Listening on {IP}");
+    println!("Listening on {ip}");
 
     for stream in listener.incoming() {
         if let Err(err) = incoming_connection_wrapper(stream) {
