@@ -1,5 +1,6 @@
 use error::{http_err, HttpError};
 use get::handle_get;
+use post::handle_post;
 use request::parse_request;
 use response::Response;
 use std::collections::HashMap;
@@ -11,6 +12,7 @@ mod error;
 mod get;
 mod request;
 mod response;
+mod post;
 
 fn handle_incoming_connection(stream: &mut TcpStream) -> Result<(), HttpError> {
     let request = parse_request(stream)?;
@@ -19,6 +21,7 @@ fn handle_incoming_connection(stream: &mut TcpStream) -> Result<(), HttpError> {
 
     let response = match request.method.as_str() {
         "GET" => handle_get(request)?,
+        "POST" => handle_post(request)?,
         met => return Err(http_err(501, format!("Method {met} not implemented"))),
     };
 
@@ -65,5 +68,6 @@ fn main() {
         if let Err(err) = incoming_connection_wrapper(stream) {
             eprintln!("Unrecoverable encountered: {err}. Abandoning connection");
         }
+        println!("-----------------------");
     }
 }

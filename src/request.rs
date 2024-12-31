@@ -1,6 +1,6 @@
 use std::{
     collections::HashMap,
-    io::{BufRead as _, BufReader},
+    io::{self, BufRead, BufReader, Read},
     net::TcpStream,
 };
 
@@ -17,16 +17,16 @@ pub struct Request {
     pub body: Option<String>,
 }
 
-pub fn parse_request(stream: &TcpStream) -> Result<Request, HttpError> {
-    let buf_reader = BufReader::new(stream);
-    let mut http_request_lines = buf_reader
-        .lines()
-        .map(|result| result.map_err(|err| http_err(400, format!("Invalid utf-8: {}", err))))
-        .take_while(|line| line.as_ref().map(|l| !l.is_empty()).unwrap_or(false));
+fn next_line(buf_reader: &mut BufReader<&mut TcpStream>) -> io::Result<String> {
+    let mut buf = String::new();
+    buf_reader.read_line(&mut buf)?;
+    Ok(buf.trim().to_string())
+}
 
-    let start_line = http_request_lines
-        .next()
-        .ok_or(http_err(400, "No start-line".into()))??;
+pub fn parse_request(stream: &mut TcpStream) -> Result<Request, HttpError> {
+    let mut buf_reader = BufReader::new(stream);
+
+    let start_line = next_line(&mut buf_reader).unwrap();
 
     let (method, path, http_version) = start_line
         .split_whitespace()
@@ -34,20 +34,48 @@ pub fn parse_request(stream: &TcpStream) -> Result<Request, HttpError> {
         .collect_tuple()
         .ok_or(http_err(400, "Not enough words in start-line".into()))?;
 
-    let header_fields = http_request_lines
-        .map(|s| {
-            s?.split(": ")
-                .map(|s| s.to_string())
-                .collect_tuple()
-                .ok_or(http_err(400, "Malformed header field".into()))
-        })
-        .collect::<Result<_, _>>()?;
+    let mut header_line = next_line(&mut buf_reader)
+        .map_err(|err| http_err(400, format!("Expected start line: {err}")))?;
+
+    let mut header_fields: HashMap<String, String> = HashMap::new();
+
+    while !header_line.is_empty() {
+        let (k, v) = header_line
+            .split(": ")
+            .map(|s| s.to_string())
+            .collect_tuple()
+            .ok_or(http_err(400, format!("Invalid header: {header_line}")))?;
+
+        header_fields.insert(k, v);
+
+        header_line = next_line(&mut buf_reader)
+            .map_err(|err| http_err(400, format!("Expected header line: {err}")))?;
+    }
+
+    let content_length = header_fields
+        .get("Content-Length")
+        .unwrap_or(&"0".into())
+        .parse()
+        .map_err(|err| http_err(400, format!("Failed to parse Content-Length: {err}")))?;
+
+    let body = if content_length == 0 {
+        None
+    } else {
+        let mut body = String::new();
+
+        buf_reader
+            .take(content_length)
+            .read_to_string(&mut body)
+            .map_err(|err| http_err(400, format!("Invalid UTF-8 in body: {err}")))?;
+
+        Some(body)
+    };
 
     Ok(Request {
         method,
         path,
         http_version,
         header_fields,
-        body: None,
+        body,
     })
 }

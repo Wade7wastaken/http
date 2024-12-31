@@ -9,7 +9,11 @@ use crate::{
 pub fn handle_get(request: Request) -> Result<Response, HttpError> {
     println!("GET {}", request.path);
 
-    let routes = HashMap::from([("/", "pages/index.html"), ("/about", "pages/about.html")]);
+    let routes = HashMap::from([
+        ("/", "pages/index.html"),
+        ("/about", "pages/about.html"),
+        ("/createUser", "pages/createUser.html"),
+    ]);
 
     let internal_file_name = routes
         .get(request.path.as_str())

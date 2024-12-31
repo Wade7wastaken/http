@@ -33,8 +33,11 @@ impl Response {
     pub fn stringify(self) -> Result<String, HttpError> {
         let code_map = HashMap::from([
             (200, "OK"),
+            (201, "CREATED"),
+            (204, "NO CONTENT"),
             (400, "BAD REQUEST"),
             (404, "NOT FOUND"),
+            (411, "LENGTH REQUIRED"),
             (500, "INTERNAL SERVER ERROR"),
         ]);
 
