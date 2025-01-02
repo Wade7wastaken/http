@@ -1,7 +1,5 @@
 use std::collections::HashMap;
 
-use itertools::Itertools;
-
 use crate::{
     error::{http_err, HttpError},
     request::Request,
@@ -30,7 +28,7 @@ fn percent_encoding(input: &str) -> Result<String, HttpError> {
                 .ok_or(http_err(400, "Not enough characters after %".into()))?,
         )
         .ok_or(http_err(400, "Invalid hex digit".into()))?;
-        let a = parse_hex_digit(
+        let b = parse_hex_digit(
             it.next()
                 .ok_or(http_err(400, "Not enough characters after %".into()))?,
         )

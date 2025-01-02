@@ -10,9 +10,9 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 
 mod error;
 mod get;
+mod post;
 mod request;
 mod response;
-mod post;
 
 fn handle_incoming_connection(stream: &mut TcpStream) -> Result<(), HttpError> {
     let request = parse_request(stream)?;
