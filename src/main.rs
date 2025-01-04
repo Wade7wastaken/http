@@ -1,3 +1,4 @@
+use context::Context;
 use error::{http_err, HttpError};
 use get::handle_get;
 use post::handle_post;
@@ -8,20 +9,26 @@ use std::error::Error;
 use std::io::Write;
 use std::net::{SocketAddr, TcpListener, TcpStream};
 
+mod context;
 mod error;
 mod get;
 mod post;
 mod request;
 mod response;
 
-fn handle_incoming_connection(stream: &mut TcpStream) -> Result<(), HttpError> {
+fn handle_incoming_connection(
+    stream: &mut TcpStream,
+    context: &mut Context,
+) -> Result<(), HttpError> {
     let request = parse_request(stream)?;
 
     assert_eq!(request.http_version, "HTTP/1.1");
 
+    println!("{} {}", request.method, request.path);
+
     let response = match request.method.as_str() {
-        "GET" => handle_get(request)?,
-        "POST" => handle_post(request)?,
+        "GET" => handle_get(request, context)?,
+        "POST" => handle_post(request, context)?,
         met => return Err(http_err(501, format!("Method {met} not implemented"))),
     };
 
@@ -49,9 +56,10 @@ fn handle_http_error(stream: &mut TcpStream, error: HttpError) -> Result<(), Box
 
 fn incoming_connection_wrapper<T: Error + 'static>(
     stream_result: Result<TcpStream, T>,
+    context: &mut Context,
 ) -> Result<(), Box<dyn Error>> {
     let mut stream = stream_result?;
-    if let Err(err) = handle_incoming_connection(&mut stream) {
+    if let Err(err) = handle_incoming_connection(&mut stream, context) {
         handle_http_error(&mut stream, err)?;
     }
 
@@ -62,10 +70,12 @@ fn main() {
     let ip = SocketAddr::from(([127, 0, 0, 1], 8080));
     let listener = TcpListener::bind(ip).expect("Couldn't create listener");
 
+    let mut context = Context::new();
+
     println!("Listening on {ip}");
 
     for stream in listener.incoming() {
-        if let Err(err) = incoming_connection_wrapper(stream) {
+        if let Err(err) = incoming_connection_wrapper(stream, &mut context) {
             eprintln!("Unrecoverable encountered: {err}. Abandoning connection");
         }
         println!("-----------------------");

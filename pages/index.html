@@ -6,7 +6,15 @@
   <title>Hello!</title>
 </head>
 <body>
-  <h1>Hello!</h1>
-  <p>Hi from Rust</p>
+  <p>The count is {{}}</p>
+  <form action="/increase" method="post">
+    <input type="submit" value="Increase" />
+  </form>
+
+  <form action="/sayHello" method="post">
+    <label for="name">Name</label>
+    <input type="text" name="name" id="name" required />
+    <input type="submit" value="Submit" />
+  </form>
 </body>
 </html>

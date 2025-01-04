@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use crate::{
+    context::Context,
     error::{http_err, HttpError},
     request::Request,
     response::Response,
@@ -51,11 +52,22 @@ fn parse_url_encoded(unparsed_body: &str) -> Result<HashMap<String, String>, Htt
         .collect()
 }
 
-pub fn handle_post(request: Request) -> Result<Response, HttpError> {
-    println!("POST {}", request.path);
-
+pub fn handle_post(request: Request, context: &mut Context) -> Result<Response, HttpError> {
     let response = match request.path.as_str() {
-        "/add" => {
+        "/increase" => {
+            context.count += 1;
+
+            let body =
+                include_str!("../pages/index.html").replace("{{}}", &context.count.to_string());
+
+            Ok(Response::new(
+                "HTTP/1.1".into(),
+                200,
+                HashMap::new(),
+                Some(body),
+            ))
+        }
+        "/sayHello" => {
             let _ = request
                 .header_fields
                 .get("Content-Type")
@@ -72,9 +84,18 @@ pub fn handle_post(request: Request) -> Result<Response, HttpError> {
                     .ok_or(http_err(400, "Expected body".into()))?,
             )?;
 
-            println!("body: {body:?}");
+            let name = body
+                .get("name")
+                .ok_or(http_err(400, "I don't have your name".into()))?;
 
-            Ok(Response::new("HTTP/1.1".into(), 204, HashMap::new(), None))
+            let body = include_str!("../pages/greeting.html").replace("{{}}", name);
+
+            Ok(Response::new(
+                "HTTP/1.1".into(),
+                200,
+                HashMap::new(),
+                Some(body),
+            ))
         }
         _ => Err(http_err(404, include_str!("../pages/404.html").into())),
     };
