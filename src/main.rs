@@ -2,7 +2,7 @@ use context::Context;
 use error::{http_err, HttpError};
 use get::handle_get;
 use post::handle_post;
-use request::parse_request;
+use request::Request;
 use response::Response;
 use std::collections::HashMap;
 use std::error::Error;
@@ -20,7 +20,7 @@ fn handle_incoming_connection(
     stream: &mut TcpStream,
     context: &mut Context,
 ) -> Result<(), HttpError> {
-    let request = parse_request(stream)?;
+    let request = Request::parse(stream)?;
 
     assert_eq!(request.http_version, "HTTP/1.1");
 
