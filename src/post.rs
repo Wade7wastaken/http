@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::{
-    context::Context,
+    counter::Counter,
     error::{http_err, HttpError},
     request::Request,
     response::Response,
@@ -52,7 +52,7 @@ fn parse_url_encoded(unparsed_body: &str) -> Result<HashMap<String, String>, Htt
         .collect()
 }
 
-pub fn handle_post(request: Request, context: &mut Context) -> Result<Response, HttpError> {
+pub fn handle_post(request: Request, context: &mut Counter) -> Result<Response, HttpError> {
     let response = match request.path.as_str() {
         "/increase" => {
             context.count += 1;

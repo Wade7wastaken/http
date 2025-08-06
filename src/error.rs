@@ -4,11 +4,11 @@ use thiserror::Error;
 
 #[derive(Debug, Error, Clone)]
 pub struct HttpError {
-    pub code: u32,
+    pub code: u16,
     pub body: String,
 }
 
-pub fn http_err(code: u32, body: String) -> HttpError {
+pub fn http_err(code: u16, body: String) -> HttpError {
     HttpError { code, body }
 }
 
