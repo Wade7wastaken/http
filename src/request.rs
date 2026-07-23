@@ -1,7 +1,9 @@
 use std::{
     collections::HashMap,
+    fmt::Display,
     io::{self, BufRead, BufReader, Read},
     net::TcpStream,
+    str::FromStr,
 };
 
 use itertools::Itertools;
@@ -9,8 +11,55 @@ use itertools::Itertools;
 use crate::error::{http_err, HttpError};
 
 #[derive(Debug, Clone)]
+pub enum RequestMethod {
+    Get,
+    Head,
+    Options,
+    Trace,
+    Put,
+    Delete,
+    Post,
+    Patch,
+    Connect,
+}
+
+impl Display for RequestMethod {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Get => write!(f, "GET"),
+            Self::Head => write!(f, "HEAD"),
+            Self::Options => write!(f, "OPTIONS"),
+            Self::Trace => write!(f, "TRACE"),
+            Self::Put => write!(f, "PUT"),
+            Self::Delete => write!(f, "DELETE"),
+            Self::Post => write!(f, "POST"),
+            Self::Patch => write!(f, "PATCH"),
+            Self::Connect => write!(f, "CONNECT"),
+        }
+    }
+}
+
+impl FromStr for RequestMethod {
+    type Err = HttpError;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "GET" => Ok(Self::Get),
+            "HEAD" => Ok(Self::Head),
+            "OPTIONS" => Ok(Self::Options),
+            "TRACE" => Ok(Self::Trace),
+            "PUT" => Ok(Self::Put),
+            "DELETE" => Ok(Self::Delete),
+            "POST" => Ok(Self::Post),
+            "PATCH" => Ok(Self::Patch),
+            "CONNECT" => Ok(Self::Connect),
+            _ => Err(http_err(501, format!("Unknown HTTP method '{s}'"))),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct Request {
-    pub method: String,
+    pub method: RequestMethod,
     pub path: String,
     pub http_version: String,
     pub header_fields: HashMap<String, String>,
@@ -29,11 +78,13 @@ impl Request {
 
         let start_line = Self::next_line(&mut buf_reader).unwrap();
 
-        let (method, path, http_version) = start_line
+        let (method_str, path, http_version) = start_line
             .split_whitespace()
             .map(|s| s.to_string())
             .collect_tuple()
             .ok_or(http_err(400, "Not enough words in start-line".into()))?;
+
+        let method = method_str.parse()?;
 
         let mut header_line = Self::next_line(&mut buf_reader)
             .map_err(|err| http_err(400, format!("Expected start line: {err}")))?;

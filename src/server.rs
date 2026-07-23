@@ -9,42 +9,24 @@ use crate::{
     error::{http_err, HttpError},
     request::Request,
     response::Response,
+    RouteHandler2,
 };
 
-macro_rules! route {
-    ($lower: ident, $upper: expr) => {
-        fn $lower(&self, request: Request, context: &mut Context) -> Result<Response, HttpError> {
-            let _ = (request, context);
-            Err(http_err(501, format!("Method {} not implemented", $upper)))
-        }
-    };
-}
-
-pub trait RouterHandler<Context> {
-    route!(get, "GET");
-    route!(head, "HEAD");
-    route!(options, "OPTIONS");
-    route!(trace, "TRACE");
-    route!(put, "PUT");
-    route!(delete, "DELETE");
-    route!(post, "POST");
-    route!(patch, "PATCH");
-    route!(connect, "CONNECT");
-}
-
-pub struct Server<Context, H: RouterHandler<Context>> {
+pub struct Server {
     ip: SocketAddr,
-    context: Context,
-    route_handler: H,
+    route_handlers: Vec<Box<dyn RouteHandler2>>,
 }
 
-impl<Context, H: RouterHandler<Context>> Server<Context, H> {
-    pub fn new(ip: SocketAddr, context: Context, route_handler: H) -> Self {
+impl Server {
+    pub fn new(ip: SocketAddr) -> Self {
         Self {
             ip,
-            context,
-            route_handler,
+            route_handlers: vec![],
         }
+    }
+
+    pub fn register_route_handler<H: RouteHandler2 + 'static>(&mut self, handler: H) {
+        self.route_handlers.push(Box::new(handler));
     }
 
     pub fn listen(&mut self) -> ! {
@@ -81,24 +63,27 @@ impl<Context, H: RouterHandler<Context>> Server<Context, H> {
 
         println!("{} {}", request.method, request.path);
 
-        let response = match request.method.as_str() {
-            "GET" => self.route_handler.get(request, &mut self.context)?,
-            "HEAD" => self.route_handler.head(request, &mut self.context)?,
-            "OPTIONS" => self.route_handler.options(request, &mut self.context)?,
-            "TRACE" => self.route_handler.trace(request, &mut self.context)?,
-            "PUT" => self.route_handler.put(request, &mut self.context)?,
-            "DELETE" => self.route_handler.delete(request, &mut self.context)?,
-            "POST" => self.route_handler.post(request, &mut self.context)?,
-            "PATCH" => self.route_handler.patch(request, &mut self.context)?,
-            "CONNECT" => self.route_handler.connect(request, &mut self.context)?,
-            met => return Err(http_err(501, format!("Unknown HTTP method: {met}"))),
-        };
+        let mut response = None;
 
-        stream
-            .write_all(response.stringify()?.as_bytes())
-            .map_err(|err| http_err(500, format!("Couldn't write to stream: {err}")))?;
+        for route_handler in &mut self.route_handlers {
+            let handled = route_handler.handle(&request)?;
+            if let Some(res) = handled {
+                response = Some(res);
+            }
+        }
 
-        Ok(())
+        if let Some(res) = response {
+            stream
+                .write_all(res.stringify()?.as_bytes())
+                .map_err(|err| http_err(500, format!("Couldn't write to stream: {err}")))?;
+
+            Ok(())
+        } else {
+            Err(http_err(
+                404,
+                "No route handler could handle this request".to_string(),
+            ))
+        }
     }
 
     fn handle_http_error(stream: &mut TcpStream, error: HttpError) -> Result<(), Box<dyn Error>> {
