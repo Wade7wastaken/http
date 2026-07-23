@@ -9,8 +9,11 @@ use crate::{
     error::{http_err, HttpError},
     request::Request,
     response::Response,
-    RouteHandler,
 };
+
+pub trait RouteHandler {
+    fn handle(&mut self, request: &Request) -> Result<Option<Response>, HttpError>;
+}
 
 pub struct Server {
     ip: SocketAddr,

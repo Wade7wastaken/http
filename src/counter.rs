@@ -1,10 +1,7 @@
 use std::collections::HashMap;
 
 use crate::{
-    error::{http_err, HttpError},
-    request::{Request, RequestMethod},
-    response::Response,
-    RouteHandler,
+    error::{HttpError, http_err}, request::{Request, RequestMethod}, response::Response, server::RouteHandler,
 };
 
 #[derive(Debug, Clone, Default)]

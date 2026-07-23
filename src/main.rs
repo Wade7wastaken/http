@@ -1,6 +1,3 @@
-use error::HttpError;
-use request::Request;
-use response::Response;
 use std::net::SocketAddr;
 
 use crate::{counter::CounterRouteHandler, server::Server};
@@ -11,10 +8,6 @@ mod http_codes;
 mod request;
 mod response;
 mod server;
-
-trait RouteHandler {
-    fn handle(&mut self, request: &Request) -> Result<Option<Response>, HttpError>;
-}
 
 fn main() {
     let ip = SocketAddr::from(([127, 0, 0, 1], 8080));
