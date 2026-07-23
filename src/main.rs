@@ -3,16 +3,14 @@ use request::Request;
 use response::Response;
 use std::net::SocketAddr;
 
-use crate::{
-    counter::CounterRouteHandler, server::{Server},
-};
+use crate::{counter::CounterRouteHandler, server::Server};
 
 mod counter;
 mod error;
+mod http_codes;
 mod request;
 mod response;
 mod server;
-mod http_codes;
 
 trait RouteHandler2 {
     fn handle(&mut self, request: &Request) -> Result<Option<Response>, HttpError>;

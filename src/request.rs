@@ -82,7 +82,7 @@ impl Request {
             .split_whitespace()
             .map(|s| s.to_string())
             .collect_tuple()
-            .ok_or(http_err(400, "Not enough words in start-line".into()))?;
+            .ok_or(http_err(400, "Not enough words in start-line"))?;
 
         let method = method_str.parse()?;
 

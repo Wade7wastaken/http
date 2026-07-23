@@ -8,8 +8,11 @@ pub struct HttpError {
     pub body: String,
 }
 
-pub fn http_err(code: u16, body: String) -> HttpError {
-    HttpError { code, body }
+pub fn http_err<S: AsRef<str>>(code: u16, body: S) -> HttpError {
+    HttpError {
+        code,
+        body: body.as_ref().to_string(),
+    }
 }
 
 impl Display for HttpError {

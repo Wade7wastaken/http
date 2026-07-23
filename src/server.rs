@@ -79,10 +79,7 @@ impl Server {
 
             Ok(())
         } else {
-            Err(http_err(
-                404,
-                "No route handler could handle this request".to_string(),
-            ))
+            Err(http_err(404, "No route handler could handle this request"))
         }
     }
 

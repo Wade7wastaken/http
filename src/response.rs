@@ -2,8 +2,10 @@ use std::collections::HashMap;
 
 use itertools::Itertools;
 
-use crate::{error::{http_err, HttpError}, http_codes::HTTP_CODES};
-
+use crate::{
+    error::{http_err, HttpError},
+    http_codes::HTTP_CODES,
+};
 
 pub struct Response {
     pub http_version: String,

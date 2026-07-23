@@ -31,14 +31,14 @@ fn percent_encoding(input: &str) -> Result<String, HttpError> {
         }
         let a = parse_hex_digit(
             it.next()
-                .ok_or(http_err(400, "Not enough characters after %".into()))?,
+                .ok_or(http_err(400, "Not enough characters after %"))?,
         )
-        .ok_or(http_err(400, "Invalid hex digit".into()))?;
+        .ok_or(http_err(400, "Invalid hex digit"))?;
         let b = parse_hex_digit(
             it.next()
-                .ok_or(http_err(400, "Not enough characters after %".into()))?,
+                .ok_or(http_err(400, "Not enough characters after %"))?,
         )
-        .ok_or(http_err(400, "Invalid hex digit".into()))?;
+        .ok_or(http_err(400, "Invalid hex digit"))?;
         buf.push(a * 16 + b);
     }
     String::from_utf8(buf).map_err(|err| http_err(400, format!("Invalid utf8: {err}")))
@@ -86,19 +86,19 @@ impl CounterRouteHandler {
                     .filter(|t| *t == "application/x-www-form-urlencoded")
                     .ok_or(http_err(
                         400,
-                        "Expected Content-Type to be application/x-www-form-urlencoded".into(),
+                        "Expected Content-Type to be application/x-www-form-urlencoded",
                     ))?;
 
                 let body = parse_url_encoded(
                     request
                         .body
                         .as_ref()
-                        .ok_or(http_err(400, "Expected body".into()))?,
+                        .ok_or(http_err(400, "Expected body"))?,
                 )?;
 
                 let name = body
                     .get("name")
-                    .ok_or(http_err(400, "I don't have your name".into()))?;
+                    .ok_or(http_err(400, "I don't have your name"))?;
 
                 include_str!("../pages/greeting.html").replace("{{}}", name)
             }
