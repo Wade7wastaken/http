@@ -9,12 +9,12 @@ use crate::{
     error::{http_err, HttpError},
     request::Request,
     response::Response,
-    RouteHandler2,
+    RouteHandler,
 };
 
 pub struct Server {
     ip: SocketAddr,
-    route_handlers: Vec<Box<dyn RouteHandler2>>,
+    route_handlers: Vec<Box<dyn RouteHandler>>,
 }
 
 impl Server {
@@ -25,7 +25,7 @@ impl Server {
         }
     }
 
-    pub fn register_route_handler<H: RouteHandler2 + 'static>(&mut self, handler: H) {
+    pub fn register_route_handler<H: RouteHandler + 'static>(&mut self, handler: H) {
         self.route_handlers.push(Box::new(handler));
     }
 

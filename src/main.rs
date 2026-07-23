@@ -12,7 +12,7 @@ mod request;
 mod response;
 mod server;
 
-trait RouteHandler2 {
+trait RouteHandler {
     fn handle(&mut self, request: &Request) -> Result<Option<Response>, HttpError>;
 }
 

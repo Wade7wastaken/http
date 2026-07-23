@@ -4,7 +4,7 @@ use crate::{
     error::{http_err, HttpError},
     request::{Request, RequestMethod},
     response::Response,
-    RouteHandler2,
+    RouteHandler,
 };
 
 #[derive(Debug, Clone, Default)]
@@ -114,7 +114,7 @@ impl CounterRouteHandler {
     }
 }
 
-impl RouteHandler2 for CounterRouteHandler {
+impl RouteHandler for CounterRouteHandler {
     fn handle(&mut self, request: &Request) -> Result<Option<Response>, HttpError> {
         match request.method {
             RequestMethod::Get => self.handle_get(request),
