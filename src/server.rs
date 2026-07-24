@@ -3,6 +3,7 @@ use std::{
     error::Error,
     io::Write,
     net::{SocketAddr, TcpListener, TcpStream},
+    time::Instant,
 };
 
 use crate::{
@@ -60,30 +61,42 @@ impl Server {
     }
 
     fn handle_incoming_connection(&mut self, stream: &mut TcpStream) -> Result<(), HttpError> {
+        let start = Instant::now();
+
         let request = Request::parse(stream)?;
 
-        assert_eq!(request.http_version, "HTTP/1.1");
+        if request.http_version != "HTTP/1.1" {
+            return Err(http_err(505, "This server only supports HTTP/1.1"));
+        }
 
-        println!("{} {}", request.method, request.path);
+        println!("Starting {} {}", request.method, request.path);
 
-        let mut response = None;
+        let mut maybe_response = None;
 
         for route_handler in &mut self.route_handlers {
             let handled = route_handler.handle(&request)?;
             if let Some(res) = handled {
-                response = Some(res);
+                maybe_response = Some(res);
+                break;
             }
         }
 
-        if let Some(res) = response {
-            stream
-                .write_all(res.stringify()?.as_bytes())
-                .map_err(|err| http_err(500, format!("Couldn't write to stream: {err}")))?;
+        let response = maybe_response
+            .ok_or_else(|| http_err(404, "No route handler could handle this request"))?;
 
-            Ok(())
-        } else {
-            Err(http_err(404, "No route handler could handle this request"))
-        }
+        stream
+            .write_all(response.stringify()?.as_bytes())
+            .map_err(|err| http_err(500, format!("Couldn't write to stream: {err}")))?;
+
+        println!(
+            "Finished {} {}: {} in {}s",
+            request.method,
+            request.path,
+            response.code,
+            start.elapsed().as_secs_f64()
+        );
+
+        Ok(())
     }
 
     fn handle_http_error(stream: &mut TcpStream, error: HttpError) -> Result<(), Box<dyn Error>> {

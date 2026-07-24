@@ -33,7 +33,7 @@ impl Response {
         }
     }
 
-    pub fn stringify(self) -> Result<String, HttpError> {
+    pub fn stringify(&self) -> Result<String, HttpError> {
         let code_map = HashMap::from(HTTP_CODES);
 
         let header_line = format!(
@@ -48,7 +48,7 @@ impl Response {
 
         let header_fields = self
             .header_fields
-            .into_iter()
+            .iter()
             .map(|(k, v)| format!("{k}: {v}"))
             .join("\r\n");
 
@@ -56,7 +56,7 @@ impl Response {
             "{}\r\n{}\r\n\r\n{}",
             header_line,
             header_fields,
-            self.body.unwrap_or("".into())
+            self.body.as_deref().unwrap_or("")
         ))
     }
 }
