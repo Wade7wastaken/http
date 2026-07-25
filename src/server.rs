@@ -23,7 +23,7 @@ type MiddlewareFn = dyn FnMut(&Request, MiddlewareNext<'_>) -> Result<Response, 
 pub struct Server {
     ip: SocketAddr,
     route_handlers: Vec<Box<dyn RouteHandler>>,
-    middleware: Box<MiddlewareFn>,
+    middleware: Vec<Box<MiddlewareFn>>,
 }
 
 impl Server {
@@ -31,17 +31,21 @@ impl Server {
         Self {
             ip,
             route_handlers: vec![],
-            middleware: Box::new(|req, next| {
-                println!("middleware start");
-                let res = next(req);
-                println!("middleware end");
-                res
-            }),
+            middleware: vec![],
         }
     }
 
     pub fn register_route_handler<H: RouteHandler + 'static>(&mut self, handler: H) {
         self.route_handlers.push(Box::new(handler));
+    }
+
+    pub fn register_middleware<
+        M: FnMut(&Request, MiddlewareNext<'_>) -> Result<Response, HttpError> + 'static,
+    >(
+        &mut self,
+        middleware: M,
+    ) {
+        self.middleware.push(Box::new(middleware));
     }
 
     pub fn listen(&mut self) -> ! {
@@ -99,20 +103,33 @@ impl Server {
 
         println!("Starting {} {}", request.method, request.path);
 
-        (self.middleware)(request, &mut |request| {
-            let mut maybe_response = None;
+        Self::handle_middleware(request, &mut self.middleware, &mut self.route_handlers)
+    }
 
-            for route_handler in &mut self.route_handlers {
-                let handled = route_handler.handle(request)?;
-                if let Some(res) = handled {
-                    maybe_response = Some(res);
-                    break;
+    fn handle_middleware(
+        request: &Request,
+        middleware_rest: &mut [Box<MiddlewareFn>],
+        route_handlers: &mut [Box<dyn RouteHandler>],
+    ) -> Result<Response, HttpError> {
+        match middleware_rest {
+            [] => {
+                let mut maybe_response = None;
+
+                for route_handler in route_handlers {
+                    let handled = route_handler.handle(request)?;
+                    if let Some(res) = handled {
+                        maybe_response = Some(res);
+                        break;
+                    }
                 }
-            }
 
-            maybe_response
-                .ok_or_else(|| http_err(404, "No route handler could handle this request"))
-        })
+                maybe_response
+                    .ok_or_else(|| http_err(404, "No route handler could handle this request"))
+            }
+            [first, rest @ ..] => first(request, &mut |request| {
+                Self::handle_middleware(request, rest, route_handlers)
+            }),
+        }
     }
 
     fn handle_http_error(stream: &mut TcpStream, error: HttpError) -> Result<(), Box<dyn Error>> {

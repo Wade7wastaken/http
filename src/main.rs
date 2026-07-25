@@ -18,5 +18,19 @@ fn main() {
 
     server.register_route_handler(counter);
 
+    server.register_middleware(|request, next| {
+        println!("middleware 1 before");
+        let res = next(request);
+        println!("middleware 1 after");
+        res
+    });
+    
+    server.register_middleware(|request, next| {
+        println!("middleware 2 before");
+        let res = next(request);
+        println!("middleware 2 after");
+        res
+    });
+
     server.listen();
 }
