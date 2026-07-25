@@ -75,27 +75,7 @@ impl Server {
         let start = Instant::now();
 
         let request = Request::parse(stream)?;
-
-        if request.http_version != "HTTP/1.1" {
-            return Err(http_err(505, "This server only supports HTTP/1.1"));
-        }
-
-        println!("Starting {} {}", request.method, request.path);
-
-        let response = (self.middleware)(&request, &mut |request| {
-            let mut maybe_response = None;
-
-            for route_handler in &mut self.route_handlers {
-                let handled = route_handler.handle(request)?;
-                if let Some(res) = handled {
-                    maybe_response = Some(res);
-                    break;
-                }
-            }
-
-            maybe_response
-                .ok_or_else(|| http_err(404, "No route handler could handle this request"))
-        })?;
+        let response = self.handle_request(&request)?;
 
         stream
             .write_all(response.stringify()?.as_bytes())
@@ -110,6 +90,29 @@ impl Server {
         );
 
         Ok(())
+    }
+
+    fn handle_request(&mut self, request: &Request) -> Result<Response, HttpError> {
+        if request.http_version != "HTTP/1.1" {
+            return Err(http_err(505, "This server only supports HTTP/1.1"));
+        }
+
+        println!("Starting {} {}", request.method, request.path);
+
+        (self.middleware)(request, &mut |request| {
+            let mut maybe_response = None;
+
+            for route_handler in &mut self.route_handlers {
+                let handled = route_handler.handle(request)?;
+                if let Some(res) = handled {
+                    maybe_response = Some(res);
+                    break;
+                }
+            }
+
+            maybe_response
+                .ok_or_else(|| http_err(404, "No route handler could handle this request"))
+        })
     }
 
     fn handle_http_error(stream: &mut TcpStream, error: HttpError) -> Result<(), Box<dyn Error>> {
