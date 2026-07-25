@@ -16,9 +16,9 @@ pub trait RouteHandler {
     fn handle(&mut self, request: &Request) -> Res<Option<Response>>;
 }
 
-type MiddlewareNext<'a> = &'a mut dyn FnMut(&Request) -> Res<Response>;
+type MiddlewareNext<'a> = &'a mut dyn FnMut(Request) -> Res<Response>;
 
-type MiddlewareFn = dyn FnMut(&Request, MiddlewareNext<'_>) -> Res<Response>;
+type MiddlewareFn = dyn FnMut(Request, MiddlewareNext<'_>) -> Res<Response>;
 
 pub struct Server {
     ip: SocketAddr,
@@ -40,7 +40,7 @@ impl Server {
     }
 
     pub fn register_middleware<
-        M: FnMut(&Request, MiddlewareNext<'_>) -> Res<Response> + 'static,
+        M: FnMut(Request, MiddlewareNext<'_>) -> Res<Response> + 'static,
     >(
         &mut self,
         middleware: M,
@@ -79,7 +79,8 @@ impl Server {
         let start = Instant::now();
 
         let request = Request::parse(stream)?;
-        let response = self.handle_request(&request)?;
+        let log_request = request.clone();
+        let response = self.handle_request(request)?;
 
         stream
             .write_all(response.stringify()?.as_bytes())
@@ -87,8 +88,8 @@ impl Server {
 
         println!(
             "Finished {} {}: {} in {}s",
-            request.method,
-            request.path,
+            log_request.method,
+            log_request.path,
             response.code,
             start.elapsed().as_secs_f64()
         );
@@ -96,7 +97,7 @@ impl Server {
         Ok(())
     }
 
-    fn handle_request(&mut self, request: &Request) -> Res<Response> {
+    fn handle_request(&mut self, request: Request) -> Res<Response> {
         if request.http_version != "HTTP/1.1" {
             return Err(http_err(505, "This server only supports HTTP/1.1"));
         }
@@ -107,7 +108,7 @@ impl Server {
     }
 
     fn handle_middleware(
-        request: &Request,
+        request: Request,
         middleware_rest: &mut [Box<MiddlewareFn>],
         route_handlers: &mut [Box<dyn RouteHandler>],
     ) -> Res<Response> {
@@ -120,11 +121,11 @@ impl Server {
     }
 
     fn route_handlers(
-        request: &Request,
+        request: Request,
         route_handlers: &mut [Box<dyn RouteHandler>],
     ) -> Res<Response> {
         for route_handler in route_handlers {
-            if let Some(res) = route_handler.handle(request)? {
+            if let Some(res) = route_handler.handle(&request)? {
                 return Ok(res);
             }
         }

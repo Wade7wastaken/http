@@ -10,7 +10,7 @@ use itertools::Itertools;
 
 use crate::error::{http_err, HttpError};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RequestMethod {
     Get,
     Head,

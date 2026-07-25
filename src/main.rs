@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 
-use crate::{counter::CounterRouteHandler, server::Server};
+use crate::{counter::CounterRouteHandler, request::RequestMethod, server::Server};
 
 mod counter;
 mod error;
@@ -18,13 +18,17 @@ fn main() {
 
     server.register_route_handler(counter);
 
-    server.register_middleware(|request, next| {
-        println!("middleware 1 before");
-        let res = next(request);
-        println!("middleware 1 after");
-        res
+    server.register_middleware(|mut request, next| {
+        if request.method == RequestMethod::Head {
+            request.method = RequestMethod::Get;
+            let mut response = next(request)?;
+            response.body = None;
+            Ok(response)
+        } else {
+            next(request)
+        }
     });
-    
+
     server.register_middleware(|request, next| {
         println!("middleware 2 before");
         let res = next(request);
