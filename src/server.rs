@@ -16,9 +16,9 @@ pub trait RouteHandler {
     fn handle(&mut self, request: &Request) -> Res<Option<Response>>;
 }
 
-type MiddlewareNext<'a> = &'a mut dyn FnMut(Request) -> Res<Response>;
+pub type MiddlewareNext<'a> = &'a mut dyn FnMut(Request) -> Res<Response>;
 
-type MiddlewareFn = dyn FnMut(Request, MiddlewareNext<'_>) -> Res<Response>;
+pub type MiddlewareFn = dyn FnMut(Request, MiddlewareNext<'_>) -> Res<Response>;
 
 pub struct Server {
     ip: SocketAddr,
