@@ -7,18 +7,18 @@ use std::{
 };
 
 use crate::{
-    error::{http_err, HttpError},
+    error::{http_err, HttpError, Res},
     request::Request,
     response::Response,
 };
 
 pub trait RouteHandler {
-    fn handle(&mut self, request: &Request) -> Result<Option<Response>, HttpError>;
+    fn handle(&mut self, request: &Request) -> Res<Option<Response>>;
 }
 
-type MiddlewareNext<'a> = &'a mut dyn FnMut(&Request) -> Result<Response, HttpError>;
+type MiddlewareNext<'a> = &'a mut dyn FnMut(&Request) -> Res<Response>;
 
-type MiddlewareFn = dyn FnMut(&Request, MiddlewareNext<'_>) -> Result<Response, HttpError>;
+type MiddlewareFn = dyn FnMut(&Request, MiddlewareNext<'_>) -> Res<Response>;
 
 pub struct Server {
     ip: SocketAddr,
@@ -40,7 +40,7 @@ impl Server {
     }
 
     pub fn register_middleware<
-        M: FnMut(&Request, MiddlewareNext<'_>) -> Result<Response, HttpError> + 'static,
+        M: FnMut(&Request, MiddlewareNext<'_>) -> Res<Response> + 'static,
     >(
         &mut self,
         middleware: M,
@@ -96,7 +96,7 @@ impl Server {
         Ok(())
     }
 
-    fn handle_request(&mut self, request: &Request) -> Result<Response, HttpError> {
+    fn handle_request(&mut self, request: &Request) -> Res<Response> {
         if request.http_version != "HTTP/1.1" {
             return Err(http_err(505, "This server only supports HTTP/1.1"));
         }
@@ -110,26 +110,26 @@ impl Server {
         request: &Request,
         middleware_rest: &mut [Box<MiddlewareFn>],
         route_handlers: &mut [Box<dyn RouteHandler>],
-    ) -> Result<Response, HttpError> {
+    ) -> Res<Response> {
         match middleware_rest {
-            [] => {
-                let mut maybe_response = None;
-
-                for route_handler in route_handlers {
-                    let handled = route_handler.handle(request)?;
-                    if let Some(res) = handled {
-                        maybe_response = Some(res);
-                        break;
-                    }
-                }
-
-                maybe_response
-                    .ok_or_else(|| http_err(404, "No route handler could handle this request"))
-            }
+            [] => Self::route_handlers(request, route_handlers),
             [first, rest @ ..] => first(request, &mut |request| {
                 Self::handle_middleware(request, rest, route_handlers)
             }),
         }
+    }
+
+    fn route_handlers(
+        request: &Request,
+        route_handlers: &mut [Box<dyn RouteHandler>],
+    ) -> Res<Response> {
+        for route_handler in route_handlers {
+            if let Some(res) = route_handler.handle(request)? {
+                return Ok(res);
+            }
+        }
+
+        Err(http_err(404, "No route handler could handle this request"))
     }
 
     fn handle_http_error(stream: &mut TcpStream, error: HttpError) -> Result<(), Box<dyn Error>> {

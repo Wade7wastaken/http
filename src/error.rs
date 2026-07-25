@@ -2,6 +2,8 @@ use std::fmt::Display;
 
 use thiserror::Error;
 
+pub type Res<T> = Result<T, HttpError>;
+
 #[derive(Debug, Error, Clone)]
 pub struct HttpError {
     pub code: u16,
