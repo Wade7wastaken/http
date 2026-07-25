@@ -34,13 +34,11 @@ impl Response {
     }
 
     pub fn stringify(&self) -> Result<String, HttpError> {
-        let code_map = HashMap::from(HTTP_CODES);
-
         let header_line = format!(
             "{} {} {}",
             self.http_version,
             self.code,
-            code_map.get(&self.code).ok_or(http_err(
+            HTTP_CODES.get(&self.code).ok_or(http_err(
                 500,
                 format!("Couldn't find text for error code {}", self.code)
             ))?
