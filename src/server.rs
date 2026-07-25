@@ -16,9 +16,14 @@ pub trait RouteHandler {
     fn handle(&mut self, request: &Request) -> Result<Option<Response>, HttpError>;
 }
 
+type MiddlewareNext<'a> = &'a mut dyn FnMut(&Request) -> Result<Response, HttpError>;
+
+type MiddlewareFn = dyn FnMut(&Request, MiddlewareNext<'_>) -> Result<Response, HttpError>;
+
 pub struct Server {
     ip: SocketAddr,
     route_handlers: Vec<Box<dyn RouteHandler>>,
+    middleware: Box<MiddlewareFn>,
 }
 
 impl Server {
@@ -26,6 +31,12 @@ impl Server {
         Self {
             ip,
             route_handlers: vec![],
+            middleware: Box::new(|req, next| {
+                println!("middleware start");
+                let res = next(req);
+                println!("middleware end");
+                res
+            }),
         }
     }
 
@@ -71,18 +82,20 @@ impl Server {
 
         println!("Starting {} {}", request.method, request.path);
 
-        let mut maybe_response = None;
+        let response = (self.middleware)(&request, &mut |request| {
+            let mut maybe_response = None;
 
-        for route_handler in &mut self.route_handlers {
-            let handled = route_handler.handle(&request)?;
-            if let Some(res) = handled {
-                maybe_response = Some(res);
-                break;
+            for route_handler in &mut self.route_handlers {
+                let handled = route_handler.handle(request)?;
+                if let Some(res) = handled {
+                    maybe_response = Some(res);
+                    break;
+                }
             }
-        }
 
-        let response = maybe_response
-            .ok_or_else(|| http_err(404, "No route handler could handle this request"))?;
+            maybe_response
+                .ok_or_else(|| http_err(404, "No route handler could handle this request"))
+        })?;
 
         stream
             .write_all(response.stringify()?.as_bytes())
